@@ -6,13 +6,15 @@
 | --- | --- |
 | IME 本体 (`Sources/MeltypeIME`, Swift) | キーを受け取り、変換中の文字と候補を表示し、確定した文字を入力欄に入れる |
 | 判定の本体 (`src/Meltype.Core.CApi` → `libMeltypeNative.dylib`) | Windows 版と共通の C# の部分 (`src/Meltype.Core`: 英語 / 日本語の判定・ローマ字・変換の流れ・学習・辞書) を NativeAOT で Mac 用のライブラリにしたもの |
-| 漢字変換 | 本体が `Resources/mozc/` の Mozc の変換ヘルパーを起動する (Windows・Linux 版と同じ)。Zenzai は、`build.sh` が取ってきて `Resources/zenzai/` に同梱する llama.cpp の llama-server (MIT) と zenz-v3.2-small (Apache-2.0) |
+| 漢字変換 | 本体が `Resources/mozc/` の Mozc の変換ヘルパーを起動する (Windows・Linux 版と同じ)。Zenzai は、`build.sh` が取ってきて `Resources/zenzai/` に同梱する azooKey/llama.cpp の llama-server (MIT) と zenz-v3.5-xsmall (CC BY-SA 4.0) |
 
 全体の仕組み・テストは [docs/dev/DEVELOPMENT.md](../docs/dev/DEVELOPMENT.md) にあります。コマンドはどれも、リポジトリのフォルダーで実行します。
 
 ## ビルドする
 
 必要なもの:
+
+- CMake 3.20 以降 (CPU 版の推論サーバーをソースからビルドするため)
 
 - Swift 6.1 以降を含む Xcode、またはコマンドライン ツール (`xcode-select --install`)
 - .NET 11 SDK (<https://dotnet.microsoft.com/download>。または `curl -sSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 11.0`)

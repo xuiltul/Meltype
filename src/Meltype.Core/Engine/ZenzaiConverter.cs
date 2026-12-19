@@ -45,6 +45,7 @@ internal sealed partial class ZenzaiConverter : IKanjiConverter, IDisposable
 
     private readonly string _serverPath;
     private readonly string _modelPath;
+    private readonly bool _hc4;
     private readonly string _device;
     private readonly int _timeoutMs;
     private readonly Uri? _fixedEndpoint;
@@ -88,9 +89,14 @@ internal sealed partial class ZenzaiConverter : IKanjiConverter, IDisposable
         _serverPath = serverPath;
         _modelPath = modelPath;
         _timeoutMs = timeoutMs;
+        _hc4 = IsZenz35(modelPath);
         _device = device.Trim();
-        _worker = new LatestRequestWorker<LiveRequest>(ProcessBackground, _device.Length == 0 ? CpuSettleMs : GpuSettleMs);
+        _worker = new LatestRequestWorker<LiveRequest>(ProcessBackground, _device.Length == 0 && !_hc4 ? CpuSettleMs : GpuSettleMs);
     }
+
+    // Mac 版の同梱モデルには専用の CPU サーバーを使う。旧版で保存した MTL0 は渡さない。
+    private static bool IsZenz35(string path) =>
+        Path.GetFileName(path) == "zenz-v3.5-xsmall-Q8_0.gguf";
 
     /// <summary>
     /// llama-server に渡す引数 (issue #1307: 使う GPU)。
@@ -101,10 +107,12 @@ internal sealed partial class ZenzaiConverter : IKanjiConverter, IDisposable
     /// </summary>
     internal static List<string> ServerArguments(string modelPath, string device)
     {
-        var arguments = new List<string> { "-m", modelPath, "--host", "127.0.0.1", "--port", "0", "--no-slots", "--no-webui", "-c", "1024", "--parallel", "1",
-            // zenz の前処理 (gpt2-small-japanese-char) は本家の llama.cpp に無く、読み込めない。gpt-2 に差し替えると本家でも動く (#849 で Serugu さんが確かめた)
-            "--override-kv", "tokenizer.ggml.pre=str:gpt-2" };
-        if (device.Trim() is { Length: > 0 } name) arguments.AddRange(["--device", name]);
+        var hc4 = IsZenz35(modelPath);
+        var arguments = new List<string> { "-m", modelPath, "--host", "127.0.0.1", "--port", "0", "--no-slots", "--no-webui", "-c", hc4 ? "256" : "1024", "--parallel", "1" };
+        // HC4 の位置埋め込みは 256 トークンまで。専用サーバーは日本語の前処理にも対応している。
+        if (hc4) arguments.Add("--no-context-shift");
+        else arguments.AddRange(["--override-kv", "tokenizer.ggml.pre=str:gpt-2"]);
+        if (!hc4 && device.Trim() is { Length: > 0 } name) arguments.AddRange(["--device", name]);
         else arguments.AddRange(["-ngl", "0"]);
         return arguments;
     }
@@ -189,6 +197,9 @@ internal sealed partial class ZenzaiConverter : IKanjiConverter, IDisposable
         var (hiragana, before) = (request.Hiragana, request.Before);
         if (string.IsNullOrEmpty(hiragana) || hiragana.Length > MaxReading || !IsAvailable || Environment.TickCount64 < Interlocked.Read(ref _pausedUntil)) return null;
         var context = EngineContext.Passage(before) ?? NeutralContext;
+        // 最長 80 文字の読みと生成枠 96、区切り記号の余裕を残し、直近の文脈を優先する。
+        if (_hc4 && context.Length > 72)
+            context = context[^(char.IsLowSurrogate(context[^72]) ? 71 : 72)..];
         return new LiveRequest(hiragana, context, context + "\u0000" + hiragana);
     }
 

@@ -88,7 +88,7 @@ brew install --cask yksr-melt/Meltype/meltype
 
 設定・ユーザー辞書・定型文・学習データは、Launchpad の「Meltype」(入力メニューの「Meltype を開く…」でも開けます) で変えます。ファイルは `~/Library/Application Support/Meltype` にあります (入力メニューの「Meltype のデータフォルダを開く」)。
 
-かな漢字変換は、同梱の Mozc で行います。Zenzai (llama.cpp の llama-server と zenz-v3.2-small、同梱) で、キャレットの前の文を文脈にして変換します (既定で ON。CPU で計算します)。使わないときは「Meltype」の「Zenzai を使う」を OFF にします。自分の llama-server・モデルは「Zenzai: llama-server の場所」「Zenzai: モデル (GGUF) の場所」で指定できます (`config.json` では `UseZenzai`・`ZenzaiServerPath`・`ZenzaiModelPath`)。
+かな漢字変換は、同梱の Mozc で行います。Zenzai (azooKey/llama.cpp の llama-server と zenz-v3.5-xsmall、同梱) で、キャレットの前の文を文脈にして変換します (既定で ON。CPU で計算します)。使わないときは「Meltype」の「Zenzai を使う」を OFF にします。自分の llama-server・モデルは「Zenzai: llama-server の場所」「Zenzai: モデル (GGUF) の場所」で指定できます (`config.json` では `UseZenzai`・`ZenzaiServerPath`・`ZenzaiModelPath`)。
 
 <a name="入力モードのショートカット"></a>
 
@@ -184,3 +184,10 @@ rm -rf ~/Library/Input\ Methods/Meltype.app ~/Applications/Meltype\ Settings.app
 # 設定と学習データも消すなら
 rm -rf ~/Library/Application\ Support/Meltype
 ```
+
+
+### この fork の v3.5 対応
+
+Mac 版は [HC4 対応の開発版](https://github.com/azooKey/llama.cpp/pull/1) を固定してビルドします。モデルとサーバーの場所が空欄なら同梱版を使います。同梱ファイル名 `zenz-v3.5-xsmall-Q8_0.gguf` では CPU で推論し、以前の GPU 指定は無視します。256 トークンの制限に合わせて、直前の文は最大 72 UTF-16 コード単位を使います。変換できない場合は Mozc に戻ります。
+
+公式の v1.8.0 に更新すると同梱のモデルとエンジンも公式版に戻ります。

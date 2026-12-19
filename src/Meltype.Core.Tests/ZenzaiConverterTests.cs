@@ -87,6 +87,18 @@ public static class ZenzaiConverterTests
     }
 
     [Fact]
+    public static void Hc4_UsesNativeTokenizerAndBoundedCpuContext()
+    {
+        var args = ZenzaiConverter.ServerArguments("zenzai/zenz-v3.5-xsmall-Q8_0.gguf", "MTL0");
+        Assert.Equal("256", args[args.IndexOf("-c") + 1]);
+        Assert.Contains("--no-context-shift", args);
+        Assert.DoesNotContain("--override-kv", args);
+        Assert.DoesNotContain("--device", args);
+        Assert.Equal("0", args[args.IndexOf("-ngl") + 1]);
+        Assert.Equal("127.0.0.1", args[args.IndexOf("--host") + 1]);
+    }
+
+    [Fact]
     public static void Prompt_UsesKatakanaAndContext()
     {
         Assert.Equal("キョウ", ZenzaiConverter.Prompt("きょう", null), "文脈なし");

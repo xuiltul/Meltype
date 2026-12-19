@@ -14,8 +14,8 @@ INSTALL=1
 [[ "${1:-}" == "--no-install" ]] && INSTALL=0
 
 case "$(uname -m)" in
-    arm64) RID=osx-arm64; LLAMA_ARCH=arm64; LLAMA_SHA=LLAMA_MAC_ARM64_SHA256 ;;
-    x86_64) RID=osx-x64; LLAMA_ARCH=x64; LLAMA_SHA=LLAMA_MAC_X64_SHA256 ;;
+    arm64) RID=osx-arm64 ;;
+    x86_64) RID=osx-x64 ;;
     *) echo "対応していない CPU です: $(uname -m)" >&2; exit 1 ;;
 esac
 
@@ -82,61 +82,8 @@ cp -R Resources/ja.lproj Resources/en.lproj "$APP/Contents/Resources/"
 # Mozc の変換ヘルパー (本体が Contents/Resources/mozc/meltype_mozc_helper を起動する)
 mkdir -p "$APP/Contents/Resources/mozc"
 cp "$MOZC/meltype_mozc_helper" "$MOZC/MOZC-LICENSE.txt" "$MOZC/MOZC-CREDITS.html" "$APP/Contents/Resources/mozc/"
-# Zenzai: llama.cpp の llama-server (MIT) と zenz-v3.2-small (Apache-2.0) を Contents/Resources/zenzai/ に同梱する (Windows の zenzai\ と同じ)。
-# 版とハッシュは native/zenzai/zenzai.env (Windows と共通)。
-# 取れないとき: リリースのビルド (タグ v*) なら止める (Zenzai は既定 ON なので、無いまま配らない)。
-# 自分の Mac で使うビルドなら、同梱せずに続ける (Zenzai なしで、Mozc だけで変換する)
-# shellcheck source=../native/zenzai/zenzai.env
-source ../native/zenzai/zenzai.env
-mkdir -p "$BUILD/cache"
-# url・保存先・SHA-256。保存先のハッシュが合えば取り直さない。取れない・合わなければ消して 1 を返す
-fetch_verified() {
-    if [[ ! -f "$2" ]] || [[ "$(shasum -a 256 "$2" | cut -d' ' -f1)" != "$3" ]]; then
-        curl -fsSL -o "$2" "$1" || { rm -f "$2"; return 1; }
-    fi
-    [[ "$(shasum -a 256 "$2" | cut -d' ' -f1)" == "$3" ]] || { rm -f "$2"; return 1; }
-}
-zenzai_missing() {
-    if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
-        echo "Zenzai の$1を取れませんでした。リリースのビルドなので止めます" >&2
-        exit 1
-    fi
-    echo "警告: Zenzai の$1を取れなかったので、同梱しません (Zenzai なしで変換します)" >&2
-}
 ZENZAI="$APP/Contents/Resources/zenzai"
-mkdir -p "$ZENZAI"
-ZENZ_CACHE="$BUILD/cache/$ZENZ_NAME"
-if fetch_verified "https://huggingface.co/Miwa-Keita/zenz-v3.2-small-gguf/resolve/$ZENZ_COMMIT/ggml-model-Q5_K_M.gguf" "$ZENZ_CACHE" "$ZENZ_SHA256"; then
-    cp "$ZENZ_CACHE" "$ZENZAI/$ZENZ_NAME"
-    curl -fsSL -o "$ZENZAI/LICENSE-zenz.txt" https://www.apache.org/licenses/LICENSE-2.0.txt
-    echo "Zenzai のモデルを同梱しました: $ZENZ_NAME"
-else
-    zenzai_missing "モデル"
-fi
-LLAMA_CACHE="$BUILD/cache/llama-$LLAMA_BUILD-macos-$LLAMA_ARCH.tar.gz"
-if fetch_verified "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_BUILD/llama-$LLAMA_BUILD-bin-macos-$LLAMA_ARCH.tar.gz" "$LLAMA_CACHE" "${!LLAMA_SHA}"; then
-    rm -rf "$BUILD/llama"
-    mkdir -p "$BUILD/llama"
-    tar -xzf "$LLAMA_CACHE" -C "$BUILD/llama" --strip-components 1
-    cp "$BUILD/llama/llama-server" "$ZENZAI/"
-    cp "$BUILD/llama/LICENSE" "$ZENZAI/LICENSE-llama.cpp.txt"
-    # llama-server が @rpath (@loader_path) で読むライブラリを、読む側から順にたどって隣に置く (版の付いた実体を、読む名前で)
-    pending=(llama-server)
-    while [[ ${#pending[@]} -gt 0 ]]; do
-        file="${pending[0]}"
-        pending=("${pending[@]:1}")
-        while read -r lib; do
-            name="${lib#@rpath/}"
-            if [[ ! -e "$ZENZAI/$name" ]]; then
-                cp -L "$BUILD/llama/$name" "$ZENZAI/$name"
-                pending+=("$name")
-            fi
-        done < <(otool -L "$ZENZAI/$file" | awk '/@rpath\//{print $1}')
-    done
-    echo "Zenzai の llama-server を同梱しました: $LLAMA_BUILD"
-else
-    zenzai_missing "llama-server"
-fi
+bash ./build-zenz35.sh "$ZENZAI" "$BUILD/cache"
 echo "== 4/4 設定アプリ (C#, NativeAOT) をビルドして Meltype Settings.app を組み立て"
 dotnet publish ../src/Meltype.Settings/Meltype.Settings.csproj -c Release -r "$RID" \
     -p:StripSymbols=true -p:Version="$VERSION" -o "$BUILD/settings"
