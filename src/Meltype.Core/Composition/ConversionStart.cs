@@ -254,8 +254,8 @@ internal static class ConversionStart
     {
         Clause clause = new Clause.Japanese(reading, ClauseCandidates.JapaneseCandidates(env, reading, string.Concat(clauses.Select(c => c.First)), null, ZenzaiUse.Prefer)) { Raw = CompositionText.Raw(CompositionText.Read(input.Text, env)) };
         // 文の中の文節と同じく、文脈の手がかりか、前に選び直した語を最初の候補にする (ConvertWithEngine)
-        var surrounding = EngineClauses.CueBefore(env) + EngineClauses.EnglishInComposition(input, env) + (env.Context().FollowingText ?? "");
-        if ((env.Services.ContextRules?.Choose(reading, surrounding, clause.First, text => EngineClauses.Standalone(env, text)) ?? env.Learning.LearnedConversion(reading)) is { } preferred)
+        var surrounding = EngineClauses.CueBefore(env) + EngineClauses.EnglishInComposition(input, env);
+        if ((env.Services.ContextRules?.Choose(reading, surrounding, clause.First, text => EngineClauses.Standalone(env, text), env.Context().FollowingText ?? "") ?? env.Learning.LearnedConversion(reading)) is { } preferred)
             clause = ClauseCandidates.Prefer(clause, preferred);
         return ClauseCandidates.WithTypedCandidates(input, env, EngineClauses.KeepTypedSymbols(input, clause, reading));
     }

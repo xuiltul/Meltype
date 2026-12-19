@@ -9,6 +9,19 @@ import InputMethodKit
 @main
 enum BoundaryTests {
     static func main() throws {
+        var requests: [NSRange] = []
+        let text = MeltypeInputController.readBefore(NSRange(location: 37, length: 4000)) {
+            requests.append($0)
+            return $0.length == 20 ? "空模様" : nil
+        }
+        precondition(text == "空模様")
+        precondition(requests == [NSRange(location: 37, length: 4000), NSRange(location: 4017, length: 20)])
+        requests.removeAll()
+        let missing = MeltypeInputController.readBefore(NSRange(location: 0, length: 8)) {
+            requests.append($0)
+            return nil
+        }
+        precondition(missing == nil && requests.count == 1)
         let core = NativeCore.shared
         core.initialize()
         let cases: [(String, String, Int32?, String?)] = [

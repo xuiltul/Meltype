@@ -31,6 +31,20 @@ public static class ConversionTests
             return null;
         }
     }
+    [Theory]
+    [InlineData("川を渡ってから", "で食べる", "箸")]
+    [InlineData("食べるために川", "を渡る", "橋")]
+    [InlineData("川", "食べる", "橋")]
+    [InlineData("川を渡る途中で", "食べる", "橋")]
+    [InlineData("食べる", "川の近くで食べる", "橋")]
+    [InlineData("食べ", "る", null)]
+    public static void ContextRules_RankDistinctCuesThenDistance(string before, string after, string? expected)
+    {
+        var rules = new ContextRules();
+        rules.AddText("はし 橋 : 川 渡る\nはし 箸 : 食べる");
+        Assert.Equal(expected, rules.Choose("はし", before, "端", _ => null, after));
+    }
+
     [Fact]
     public static void Context_IsTheTextBeforeTheCaretAsIs()
     {

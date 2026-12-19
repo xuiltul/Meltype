@@ -156,7 +156,7 @@ internal static class EngineClauses
         var result = Engine(env, kana, before, zenzai, following);
         IReadOnlyList<ConversionClause> parts = result ?? [.. SplitAtMarks(new ConversionClause(kana, kana))];
         var context = new AnswerContext(EngineClauses.CueBefore(env) + EnglishInComposition(input, env), env.Context().FollowingText ?? "", env.Context().PrecedingText ?? "", afterEnglish, TypedLetterOrDigit(input),
-            ContextRule: (reading, surrounding, text) => env.Services.ContextRules?.Choose(reading, surrounding, text, t => Standalone(env, t)),
+            ContextRule: (reading, surrounding, followingText, text) => env.Services.ContextRules?.Choose(reading, surrounding, text, t => Standalone(env, t), followingText),
             Learned: env.Learning.LearnedConversion,
             UserWords: reading => env.Services.UserDictionary?.Lookup(reading) ?? [],
             IsListedReading: reading => env.Services.Candidates?.Contains(reading) == true,

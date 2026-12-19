@@ -143,17 +143,24 @@ final class MeltypeInputController: IMKInputController, ModeServiceTarget {
         let start = max(0, anchor.location - Self.beforeLength)
         let requested = NSRange(location: start, length: anchor.location - start)
         // 文書先頭には直前の文字がない。長さ 0 の範囲に nil を返す入力欄でも、先頭は空文字と分かる。
-        let before = anchor.location == 0 ? "" : client.attributedSubstring(from: requested)?.string
+        let before = Self.readBefore(requested) { client.attributedSubstring(from: $0)?.string }
         if let before { field["before"] = before }
-        noteBefore(unreadable: before == nil) {
-            // 原因を調べるために、短い範囲なら読めるかも書く
-            let shortStart = max(0, anchor.location - 20)
-            let short = client.attributedSubstring(from: NSRange(location: shortStart, length: anchor.location - shortStart)) != nil
-            return "頼んだ範囲 \(NSStringFromRange(requested))・selectedRange \(NSStringFromRange(client.selectedRange()))・" +
-                "markedRange \(NSStringFromRange(marked))・20 文字前からなら\(short ? "読めた" : "読めない")"
+        noteBefore(unreadable: before == nil) { "範囲 " + NSStringFromRange(requested) }
+        let end = anchor.location + anchor.length
+        let after = client.attributedSubstring(from: NSRange(location: end, length: Self.afterLength))?.string
+        // 文末を越す要求を拒むクライアントでも、直後の短い語を手がかりにできるよう再試行は 1 回に限る。
+        if let text = after ?? client.attributedSubstring(from: NSRange(location: end, length: 2))?.string {
+            field["after"] = text
         }
-        if let after = client.attributedSubstring(from: NSRange(location: anchor.location + anchor.length, length: Self.afterLength))?.string { field["after"] = after }
         return field
+    }
+
+    /// 長い範囲を返せない入力欄では、文脈辞書が参照する直前 20 文字だけを使う。
+    static func readBefore(_ range: NSRange, read: (NSRange) -> String?) -> String? {
+        if range.length == 0 { return "" }
+        if let text = read(range) { return text }
+        guard range.length > 20 else { return nil }
+        return read(NSRange(location: NSMaxRange(range) - 20, length: 20))
     }
 
     /// キャレットの前の文字を読めないか (読めない入力欄を調べられるように、変わったときだけ Console に書く)

@@ -35,8 +35,9 @@ internal static class AnswerFixes
         for (var i = 0; i < clauses.Count; i++)
         {
             var clause = clauses[i];
-            var others = string.Concat(clauses.Where((_, k) => k != i).Select(c => c.Text));
-            var preferred = context.ContextRule(clause.Reading, context.Surrounding + others + context.Following, clause.Text) ?? context.Learned(clause.Reading);
+            var left = context.Surrounding + string.Concat(clauses.Take(i).Select(c => c.Text));
+            var right = string.Concat(clauses.Skip(i + 1).Select(c => c.Text)) + context.Following;
+            var preferred = context.ContextRule(clause.Reading, left, right, clause.Text) ?? context.Learned(clause.Reading);
             // 変換エンジンは、文節が「から」だけだと記号 (～) にしてしまう。記号だけの変換結果は、ひらがなの後ろに回す。
             // ユーザー辞書・同梱の語句の記号 (なかてん → ・) はそのまま
             preferred ??= IsSymbolOnly(clause.Text) && clause.Reading.All(KanaChars.IsHiragana) && !context.UserWords(clause.Reading).Contains(clause.Text) ? clause.Reading : null;
@@ -173,7 +174,7 @@ internal sealed record FixedAnswer(string Reading, string Engine, IReadOnlyList<
 /// <see cref="AnswerFixes.Fix"/> が読む文脈。Surrounding は文脈の手がかりに渡す前の文字 (キャレットの前と変換ボックスの英語)、Following はキャレットの後ろ、
 /// PrecedingText はキャレットの前の文字。AfterEnglish は直す読みが英語の区間のすぐ後ろか、TypedLetterOrDigit は打ったものに英数字があるか。
 /// </summary>
-/// <param name="ContextRule">文脈の手がかり辞書 (読み, 前後の文字, 今の文字) → 選ぶ文字。無ければ null。</param>
+/// <param name="ContextRule">文脈の手がかり辞書 (読み, 前の文字, 後ろの文字, 今の文字) → 選ぶ文字。無ければ null。</param>
 /// <param name="Learned">前に選び直した変換 (読み → 文字)。</param>
 /// <param name="UserWords">ユーザー辞書の、読みの語。</param>
 /// <param name="IsListedReading">補助辞書・絵文字の辞書に読み全体がある語か。</param>
@@ -181,5 +182,5 @@ internal sealed record FixedAnswer(string Reading, string Engine, IReadOnlyList<
 /// <param name="StartsWithSuruForm">読みが する の活用で始まるか。</param>
 internal sealed record AnswerContext(
     string Surrounding, string Following, string PrecedingText, bool AfterEnglish, bool TypedLetterOrDigit,
-    Func<string, string, string, string?> ContextRule, Func<string, string?> Learned, Func<string, IReadOnlyCollection<string>> UserWords,
+    Func<string, string, string, string, string?> ContextRule, Func<string, string?> Learned, Func<string, IReadOnlyCollection<string>> UserWords,
     Func<string, bool> IsListedReading, Func<string, string, string> Convert, Func<string, bool> StartsWithSuruForm);

@@ -45,15 +45,15 @@ internal sealed class ContextRules
 
     /// <summary>
     /// 文節の読み (はしを) と変換エンジンの結果 (engineText: 橋を) に対して、前後の文字列 (surrounding) の手がかりに合う候補 (箸を) を返す。無ければ null。
-    /// 辞書にある最長の先頭部分で探し、残り (を) はそのまま付ける。手がかりが多く当たった規則を優先する。
+    /// 辞書にある最長の先頭部分で探し、残り (を) はそのまま付ける。手がかりが多く当たった規則を優先し、同数なら文節に近いものを使う。
     /// 残りがあるときは、語の境界と活用を Meltype では判定せず、変換エンジンに確かめる (issue #348)。
     /// 変換エンジンの結果が「先頭部分の語 + 残りのかな」になっていて、その語が先頭部分の読みの変換 (同じ規則の候補か、
     /// convertStem で先頭部分だけを変換した結果) であるときだけ置き換える。
     /// 隠して は かく の変換ではないので 書くして に、変わった は かわ の変換ではないので 川った に、確認 は にん で終わらないので 書くにん にしない。
     /// </summary>
-    public string? Choose(string reading, string surrounding, string engineText, Func<string, string?> convertStem)
+    public string? Choose(string reading, string surrounding, string engineText, Func<string, string?> convertStem, string following = "")
     {
-        if (surrounding.Length == 0) return null;
+        if (surrounding.Length == 0 && following.Length == 0) return null;
         for (var length = reading.Length; length >= 1; length--)
         {
             var head = reading[..length];
@@ -65,12 +65,27 @@ internal sealed class ContextRules
                 var stem = engineText[..^ending.Length];
                 if (stem != head && !list.Any(rule => rule.Candidate == stem) && convertStem(head) != stem) return null;
             }
-            var best = list
-                .Select(rule => (rule.Candidate, Hits: rule.Cues.Count(cue => HasCue(surrounding, cue))))
-                .Where(r => r.Hits > 0)
-                .OrderByDescending(r => r.Hits)
-                .FirstOrDefault();
-            return best.Hits > 0 ? best.Candidate + ending : null;
+            // 文節をまたいで存在しない手がかりを作らない。両側に同じ語があっても 1 票。
+            string? best = null;
+            var bestHits = 0;
+            var bestDistance = int.MaxValue;
+            foreach (var rule in list)
+            {
+                var hits = 0;
+                var nearest = int.MaxValue;
+                foreach (var cue in rule.Cues)
+                {
+                    var distance = Math.Min(CueDistance(surrounding, cue, true), CueDistance(following, cue, false));
+                    if (distance == int.MaxValue) continue;
+                    hits++;
+                    nearest = Math.Min(nearest, distance);
+                }
+                if (hits < bestHits || (hits == bestHits && nearest >= bestDistance)) continue;
+                best = rule.Candidate;
+                bestHits = hits;
+                bestDistance = nearest;
+            }
+            return best is null ? null : best + ending;
         }
         return null;
     }
@@ -79,16 +94,18 @@ internal sealed class ContextRules
     /// 手がかりの端が英字なら、その端は英単語の境界でだけ当てる (ph を graph・php・iphone に当てない、AC を ACCESS に当てない)。
     /// かなや漢字の手がかりは部分一致のまま (蒸し → 蒸し暑い)。
     /// </summary>
-    private static bool HasCue(string surrounding, string cue)
+    private static int CueDistance(string surrounding, string cue, bool before)
     {
+        var distance = int.MaxValue;
         for (var at = surrounding.IndexOf(cue, StringComparison.Ordinal); at >= 0; at = surrounding.IndexOf(cue, at + 1, StringComparison.Ordinal))
         {
             var end = at + cue.Length;
             if (char.IsAsciiLetter(cue[0]) && at > 0 && char.IsAsciiLetter(surrounding[at - 1])) continue;
             if (char.IsAsciiLetter(cue[^1]) && end < surrounding.Length && char.IsAsciiLetter(surrounding[end])) continue;
-            return true;
+            if (!before) return at;
+            distance = surrounding.Length - end;
         }
-        return false;
+        return distance;
     }
 }
 
